@@ -1,0 +1,74 @@
+<script>
+const USER_LEVEL = <?= user.level ?>;
+
+function router(page) {
+  document.getElementById('loader').style.display = 'flex';
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+  
+  if (page === 'dashboard') renderDashboard();
+  if (page === 'finanse') renderFinanse();
+  if (page === 'magazyn') renderMagazyn();
+}
+
+// --- WIDOK: DASHBOARD ---
+function renderDashboard() {
+  google.script.run.withSuccessHandler(data => {
+    document.getElementById('view-container').innerHTML = `
+      <div class="row">
+        <div class="col-md-4"><div class="card p-4 text-center"><h6>Całkowity Bilans</h6><div class="kpi-val">${data.kpis.total} PLN</div></div></div>
+        <div class="col-md-4"><div class="card p-4 text-center text-primary"><h6>W Banku</h6><div class="kpi-val">${data.kpis.bank} PLN</div></div></div>
+        <div class="col-md-4"><div class="card p-4 text-center text-success"><h6>Gotówka</h6><div class="kpi-val">${data.kpis.cash} PLN</div></div></div>
+      </div>
+      <div class="card p-4"><canvas id="mainChart" style="max-height: 300px;"></canvas></div>
+    `;
+    new Chart(document.getElementById('mainChart'), {
+      type: 'doughnut',
+      data: {
+        labels: ['Przychody', 'Wydatki'],
+        datasets: [{ data: [data.kpis.chart.inc, data.kpis.chart.exp], backgroundColor: ['#28a745', '#dc3545'] }]
+      }
+    });
+    document.getElementById('loader').style.display = 'none';
+  }).getDashboardData();
+}
+
+// --- WIDOK: FINANSE ---
+function renderFinanse() {
+  let html = `
+    <div class="card p-4">
+      <h5>Nowa Transakcja</h5>
+      ${USER_LEVEL < 1 ? '<div class="alert alert-warning">Tylko odczyt</div>' : `
+      <div class="row g-3">
+        <div class="col-md-2"><input type="number" id="fAmt" class="form-control" placeholder="Kwota"></div>
+        <div class="col-md-2">
+          <select id="fType" class="form-select"><option value="Wydatek">Wydatek</option><option value="Przychód">Przychód</option></select>
+        </div>
+        <div class="col-md-2">
+          <select id="fWallet" class="form-select"><option value="Bank">Bank</option><option value="Gotówka">Gotówka</option></select>
+        </div>
+        <div class="col-md-3"><input type="text" id="fDesc" class="form-control" placeholder="Opis"></div>
+        <div class="col-md-3"><button onclick="saveFin()" class="btn btn-primary w-100">Dodaj</button></div>
+      </div>`}
+    </div>
+  `;
+  document.getElementById('view-container').innerHTML = html;
+  document.getElementById('loader').style.display = 'none';
+}
+
+function saveFin() {
+  const data = {
+    amount: document.getElementById('fAmt').value,
+    type: document.getElementById('fType').value,
+    wallet: document.getElementById('fWallet').value,
+    desc: document.getElementById('fDesc').value,
+    project: "General"
+  };
+  google.script.run.withSuccessHandler(() => {
+    Swal.fire('Sukces', 'Zaksięgowano!', 'success');
+    renderDashboard();
+  }).saveTransaction(data);
+}
+
+// Inicjalizacja
+window.onload = () => router('dashboard');
+</script>
